@@ -1,7 +1,7 @@
 // Turns the generated photographs in photos-in/ into the theme's images (run: node tools/build-images.cjs).
 // photos-in/rowA.jpg and rowB.jpg are two AI-generated rows of four bottles; each bottle is cropped to its own product photo.
 const path = require('path');
-const sharp = require(path.join('..', '..', 'engineering-consultancy', 'node_modules', 'sharp'));
+const sharp = require('sharp'); // npm install sharp
 const out = path.join(__dirname, '..', 'theme', 'abaq', 'assets', 'img');
 const inn = (f) => path.join(__dirname, '..', 'photos-in', f);
 const widths = { 'rowA.jpg': 0.43, 'rowB.jpg': 0.36 };
