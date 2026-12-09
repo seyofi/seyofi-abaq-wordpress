@@ -1,4 +1,4 @@
-/* Seyofi launch kit: tiny WebGL scenes written from scratch (no libraries).
+/* Seyofi launch kit: tiny WebGL scenes written from scratch (no libraries). The bottle is a glass body with a liquid core (refraction, Beer-Lambert tint, Fresnel), a gold collar and a faceted cap.
    <canvas data-scene="bottle|ring|petals" data-colors="#hex,#hex,#hex,#hex"> inside a wrapper that also holds
    an SVG <svg class="scene-fallback">. If WebGL is missing, or the context is lost, the wrapper gets .no-gl
    and only the SVG shows. With reduced motion one still frame is drawn and nothing animates. */
@@ -21,7 +21,7 @@
 
   var VERT = 'attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}';
   var HEAD = '#ifdef GL_FRAGMENT_PRECISION_HIGH\nprecision highp float;\n#else\nprecision mediump float;\n#endif\n' +
-    'uniform vec2 R;uniform vec2 M;uniform float T;uniform float ROT;uniform vec3 A;uniform vec3 B;uniform vec3 C;uniform vec3 D;\n' +
+    'uniform vec2 R;uniform vec2 M;uniform float T;uniform float ROT;uniform vec3 A;uniform vec3 B;uniform vec3 C;uniform vec3 D;uniform vec4 SL;\n' +
     'mat2 rot(float a){float c=cos(a),s=sin(a);return mat2(c,-s,s,c);}\n' +
     'float sdBox(vec3 p,vec3 b,float r){vec3 q=abs(p)-b;return length(max(q,0.))+min(max(q.x,max(q.y,q.z)),0.)-r;}\n' +
     'float sdCyl(vec3 p,float h,float r){vec2 d=abs(vec2(length(p.xz),p.y))-vec2(r,h);return min(max(d.x,d.y),0.)+length(max(d,0.));}\n' +
@@ -41,18 +41,82 @@
     'col=pow(col,vec3(.92));gl_FragColor=vec4(col,1.);}\n';
 
   var SCENES = {
-    bottle: HEAD +
-      'vec3 tw(vec3 p){p.xz*=rot(ROT);p.yz*=rot(M.y*.05);return p;}\n' +
-      'vec2 map(vec3 p){p=tw(p);float body=sdBox(p-vec3(0.,-.16,0.),vec3(.34,.44,.16),.08);float neck=sdCyl(p-vec3(0.,.34,0.),.07,.1);' +
-      'float d=smin(body,neck,.06);float cap=sdCyl(p-vec3(0.,.62,0.),.16,.12)-.02;float ring=sdCyl(p-vec3(0.,.46,0.),.025,.13);' +
-      'vec2 g=vec2(d,1.);vec2 c=vec2(min(cap,ring),2.);return g.x<c.x?g:c;}\n' +
-      'vec3 shade(vec3 p,vec3 n,vec3 rd,float id){vec3 po=tw(p);vec3 r=reflect(rd,n);float fr=pow(1.-max(dot(n,-rd),0.),3.);' +
-      'if(id>1.5){vec3 m=mix(D*.55,vec3(1.),.25);return m*(.35+.75*env(r))+pow(max(dot(r,normalize(vec3(.5,.7,.5))),0.),30.)*.7;}' +
-      'vec3 liq=mix(C,D,smoothstep(-.6,.28,po.y));float lit=.5+.5*dot(n,normalize(vec3(-.4,.6,.7)));vec3 col=liq*(.5+.6*lit);' +
-      'float lab=step(abs(po.x),.22)*step(abs(po.y+.16),.26)*step(.1,po.z);' +
-      'vec3 paper=mix(A,vec3(1.),.55)*(.78+.25*lit);float edge=step(abs(po.x),.22)*step(abs(po.y+.16),.26)*(1.-step(abs(po.x),.205)*step(abs(po.y+.16),.245));' +
-      'col=mix(col,paper,lab*.94);col=mix(col,D*.8,lab*edge*.7);' +
-      'col=mix(col,env(r),.18+.5*fr);col+=pow(max(dot(r,normalize(vec3(.5,.7,.5))),0.),50.)*.9;return col;}\n' + MARCH,
+    bottle: HEAD + [
+      "vec3 tw(vec3 p){p.xz*=rot(ROT);p.yz*=rot(.06+M.y*.05);return p;}",
+      "vec3 tr(vec3 p){p.yz*=rot(-.06-M.y*.05);p.xz*=rot(-ROT);return p;}",
+      "float sdRC(vec3 p,float h,float r,float k){return sdCyl(p,h-k,r-k)-k;}",
+      "vec2 map(vec3 p){",
+      "float g=smin(sdBox(p-vec3(0.,-.2,0.),vec3(.30,.36,.13),.07),sdRC(p-vec3(0.,.28,0.),.07,.095,.02),.035);",
+      "float c=sdRC(p-vec3(0.,.385,0.),.036,.13,.012);",
+      "float k=sdRC(p-vec3(0.,.6,0.),.18,.15,.03);",
+      "vec2 r=vec2(g,1.);if(c<r.x)r=vec2(c,2.);if(k<r.x)r=vec2(k,3.);return r;}",
+      "float lq(vec3 p){vec3 w=tr(p);float h=.09+SL.x*w.x+SL.y*w.z+SL.z*.016*sin(w.x*15.+T*6.)*sin(w.z*12.-T*5.);return max(sdBox(p-vec3(0.,-.155,0.),vec3(.255,.315,.085),.05),(w.y-h)*.75);}",
+      "vec3 nor(vec3 p){vec2 e=vec2(1.,-1.)*.0012;return normalize(e.xyy*map(p+e.xyy).x+e.yyx*map(p+e.yyx).x+e.yxy*map(p+e.yxy).x+e.xxx*map(p+e.xxx).x);}",
+      "vec3 nl(vec3 p){vec2 e=vec2(1.,-1.)*.0012;return normalize(e.xyy*lq(p+e.xyy)+e.yyx*lq(p+e.yyx)+e.yxy*lq(p+e.yxy)+e.xxx*lq(p+e.xxx));}",
+      "vec3 E(vec3 d){return env(tr(d));}",
+      "vec3 shade(vec3 p,vec3 n,vec3 rd,float id,bool full){",
+      "vec3 gm=mix(vec3(.88,.66,.32),D,.12);",
+      "float cs=clamp(dot(n,-rd),0.,1.);",
+      "if(id>1.5){",
+      "vec3 nn=n;",
+      "if(id>2.5){float a=atan(p.x,p.z);float kk=floor(a/.3927+.5)*.3927;nn=normalize(mix(n,vec3(sin(kk),0.,cos(kk)),step(abs(n.y),.6)*.9));}",
+      "vec3 r2=reflect(rd,nn);float fr=pow(1.-clamp(dot(nn,-rd),0.,1.),4.);",
+      "vec3 col=gm*(.2+1.05*E(r2))+gm*.22*fr;",
+      "col+=pow(max(dot(tr(r2),normalize(vec3(.5,.7,.5))),0.),36.)*.55;",
+      "if(id>2.5)col*=.8+.3*smoothstep(.45,.8,p.y);",
+      "return col;}",
+      "vec3 rf=reflect(rd,n);",
+      "float F=.035+.965*pow(1.-cs,5.);",
+      "vec3 refl=E(rf)+pow(max(dot(tr(rf),normalize(vec3(-.6,.5,.6))),0.),60.)*.8;",
+      "vec3 rr=refract(rd,n,.6667);",
+      "vec3 inner=E(rd)*.5;",
+      "if(full){",
+      "float t2=.002;bool lh=false;",
+      "for(int i=0;i<30;i++){float d2=lq(p+rr*t2);if(d2<.0012){lh=true;break;}t2+=d2;if(t2>1.3)break;}",
+      "if(lh){",
+      "vec3 pl=p+rr*t2;vec3 ln=nl(pl);vec3 wl=tr(pl);",
+      "float yy=smoothstep(-.52,.14,pl.y);",
+      "vec3 L=mix(C,D,yy*.55);",
+      "vec3 rl=refract(rr,ln,1.1278);if(dot(rl,rl)<.5)rl=rr;",
+      "vec3 c0=pl-vec3(0.,-.155,0.);vec3 rl2=rl+vec3(1e-4);",
+      "vec2 tq=(vec2(.305,.135)*sign(rl2.xz)-c0.xz)/rl2.xz;",
+      "float ty=rl2.y>0.?(.09-pl.y)/rl2.y:(-.52-pl.y)/rl2.y;",
+      "float te=max(min(min(tq.x,tq.y),ty),0.);",
+      "float sw=sin(wl.y*20.+atan(wl.x,wl.z)*2.+SL.w*3.)*clamp(abs(SL.w)*.9,0.,1.);",
+      "vec3 ab=pow(L,vec3(te*6.5*(1.+.12*sw)));",
+      "vec3 od=normalize(mix(rd,rl,.35));",
+      "inner=E(od)*vec3(1.,.98,.95)*ab*1.05+L*(.12+.2*yy);",
+      "inner+=E(reflect(rr,ln))*(.05+.28*pow(1.-clamp(dot(ln,-rr),0.,1.),3.));",
+      "float tube=0.,tb=0.;",
+      "for(int j=0;j<18;j++){float dd=sdCyl(pl+rl*tb-vec3(0.,-.08,0.),.38,.0085);if(dd<.001){tube=1.;break;}tb+=dd;if(tb>te)break;}",
+      "inner=mix(inner,inner*.55+vec3(.5,.52,.5)*.55,tube*.7);",
+      "}else{",
+      "inner=E(normalize(mix(rd,rr,.8)))*vec3(.86,.96,.95)*(.55+.45*cs);",
+      "}}",
+      "vec3 col=mix(inner,refl,F);",
+      "float onFace=smoothstep(.85,.95,abs(n.z));",
+      "vec2 q=vec2(abs(p.x),abs(p.y+.31));",
+      "float ins=(1.-smoothstep(.168,.172,q.x))*(1.-smoothstep(.118,.122,q.y));",
+      "float in2=(1.-smoothstep(.150,.154,q.x))*(1.-smoothstep(.100,.104,q.y));",
+      "float dia=1.-smoothstep(.040,.046,q.x+q.y);",
+      "vec3 paper=vec3(.96,.93,.88)*(.78+.22*cs);",
+      "col=mix(col,paper,ins*onFace*.96);",
+      "col=mix(col,gm,clamp((ins-in2)*.9+dia*ins,0.,1.)*onFace);",
+      "return col;}",
+      "void main(){",
+      "vec2 uv=(gl_FragCoord.xy-.5*R)/R.y;",
+      "vec3 ro=tw(vec3(0.,.12,4.5));vec3 rd=tw(normalize(vec3(uv,-2.1)));",
+      "float t=2.6,dm=9.,tm=2.6,id=0.;bool hit=false;",
+      "for(int i=0;i<80;i++){vec2 h=map(ro+rd*t);if(h.x<.0006*t){hit=true;id=h.y;break;}if(h.x<dm){dm=h.x;tm=t;}t+=h.x*.9;if(t>8.)break;}",
+      "if(!hit){",
+      "float a=1.-smoothstep(0.,tm/(R.y*2.1)*1.3,dm);",
+      "float sh=.42*exp(-(pow(uv.x/.25,2.)+pow((uv.y+.37)/.05,2.)));",
+      "if(a<.01){gl_FragColor=vec4(0.,0.,0.,sh);return;}",
+      "vec3 p=ro+rd*tm;vec3 col=pow(shade(p,nor(p),rd,map(p).y,false),vec3(.92));",
+      "gl_FragColor=vec4(col*a,a);return;}",
+      "vec3 p=ro+rd*t;vec3 col=pow(shade(p,nor(p),rd,id,true),vec3(.92));",
+      "gl_FragColor=vec4(col,1.);}"
+    ].join("\n"),
     ring: HEAD +
       'vec3 tw(vec3 p){p.xz*=rot(ROT);p.yz*=rot(.26+M.y*.06);p.y+=.12;return p;}\n' +
       'vec2 map(vec3 p){p=tw(p);float band=sdTorus(vec3(p.x,p.z,p.y)*vec3(1.,1.55,1.),vec2(.54,.088))*.8;' +
@@ -101,7 +165,7 @@
     } catch (e) { console.warn('scene', kind, e.message); box.classList.add('no-gl'); return; }
     gl.useProgram(prog);
     var U = function (n) { return gl.getUniformLocation(prog, n); };
-    var u = { R: U('R'), M: U('M'), T: U('T'), ROT: U('ROT'), S: U('S'), A: U('A'), B: U('B'), C: U('C'), D: U('D') };
+    var u = { R: U('R'), M: U('M'), T: U('T'), ROT: U('ROT'), S: U('S'), A: U('A'), B: U('B'), C: U('C'), D: U('D'), SL: U('SL') };
     var count = 0;
     if (kind === 'petals') {
       count = clamp(Math.round(canvas.clientWidth / 26), 16, 46);
@@ -123,6 +187,20 @@
       if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
       gl.viewport(0, 0, w, h);
     }
+    /* the liquid is a damped spring driven by how the bottle moves: turning it (scroll, pointer) tips the surface, then it rings and settles */
+    var sl = { x: 0, z: 0, vx: 0, vz: 0, amp: .2, ang: 0, lag: 0, px: 0, py: 0, ready: false };
+    function slosh(angle, dt, time) {
+      var s = Math.min(Math.max(dt, 1), 50) / 1000;
+      if (!sl.ready) { sl.ang = sl.lag = angle; sl.px = pointer.x; sl.py = pointer.y; sl.ready = true; }
+      var av = (angle - sl.ang) / s, pvx = (pointer.x - sl.px) / s, pvy = (pointer.y - sl.py) / s;
+      sl.ang = angle; sl.px = pointer.x; sl.py = pointer.y;
+      var tx = clamp(-av * .09 - pvx * .012, -.26, .26) + .035 * Math.sin(time * 1.1);
+      var tz = clamp(-pvy * .03, -.2, .2) + .02 * Math.sin(time * .8 + 1);
+      sl.vx += (170 * (tx - sl.x) - 3.4 * sl.vx) * s; sl.x += sl.vx * s;
+      sl.vz += (170 * (tz - sl.z) - 3.4 * sl.vz) * s; sl.z += sl.vz * s;
+      sl.amp += (Math.min(1, Math.hypot(sl.vx, sl.vz) * 1.4 + Math.abs(av) * .06) - sl.amp) * (1 - Math.exp(-s / .25));
+      sl.lag += (angle - sl.lag) * (1 - Math.exp(-s / .35));
+    }
     var t0 = performance.now(), last = t0, rot = 0, visible = false, frames = 0, slow = 0, raf = 0, lost = false;
     function draw(now, still) {
       var dt = Math.min(now - last, 64); last = now;
@@ -132,6 +210,10 @@
       rot += (target - rot) * (1 - Math.exp(-dt / 130));
       var time = still ? 2.4 : (now - t0) / 1000;
       var angle = still ? 0.55 + prog01 * 1.2 : rot + time * .26;
+      if (kind === 'bottle') {
+        if (still) gl.uniform4f(u.SL, .03, .01, .2, 0);
+        else { slosh(angle, dt, time); gl.uniform4f(u.SL, sl.x, sl.z, sl.amp, angle - sl.lag); }
+      }
       gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
       gl.uniform2f(u.R, w, h); gl.uniform2f(u.M, pointer.x, pointer.y); gl.uniform1f(u.T, time);
       gl.uniform1f(u.ROT, angle); gl.uniform1f(u.S, prog01);

@@ -7,7 +7,7 @@ A **concept** theme by Seyofi Intelligent Core. It shows how a Saudi women's per
 
 > This is a demonstration. "ABAQ" is not a real shop, the perfumes and prices are invented, **no payment is processed and no order is stored**: the bag ends in a message preview. A real store needs a payment gateway or WooCommerce, connected at delivery with the owner's own credentials.
 >
-> **All photographs are AI-generated** (Google Gemini image model) for demonstration; they show no real product or person. The 3D bottle is drawn live in WebGL by the theme's own code.
+> **All photographs are AI-generated** (Google Gemini image model) for demonstration; they show no real product or person. The 3D bottle is drawn live in WebGL by the theme's own code: glass with refraction and a gold faceted cap, and a liquid that sloshes like a damped spring when the bottle is turned (scroll or pointer).
 
 ## What is inside
 
