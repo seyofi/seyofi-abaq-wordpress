@@ -1,0 +1,14 @@
+© 2026 Seyofi Intelligent Core.
+
+This repository uses a split licence.
+
+1. PHP files (theme/abaq/*.php, plugin/abaq-core/*.php, dev/seed.php)
+   are licensed under the GNU General Public License, version 2 or later, as
+   WordPress requires. See LICENSE-GPL.txt.
+
+2. Everything else, including the design, CSS, JavaScript, drawings, images,
+   logo and text, is All Rights Reserved. No permission is granted to use,
+   copy, modify, distribute or sell it without prior written permission from
+   the owner.
+
+Third-party components keep their own licences. See THIRD_PARTY_LICENSES.md.

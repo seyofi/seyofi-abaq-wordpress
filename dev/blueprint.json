@@ -1,0 +1,9 @@
+{
+  "steps": [
+    { "step": "activatePlugin", "pluginPath": "abaq-core/abaq-core.php" },
+    { "step": "activateTheme", "themeFolderName": "abaq" },
+    { "step": "setSiteOptions", "options": { "blogname": "عَبَق", "blogdescription": "متجر عطور نسائية (موقع توضيحي)", "timezone_string": "Asia/Riyadh", "blog_public": "0" } },
+    { "step": "runPHP", "code": "<?php require '/abaq-dev/seed.php';" },
+    { "step": "runPHP", "code": "<?php require '/wordpress/wp-load.php'; update_user_meta( 1, 'show_admin_bar_front', 'false' );" }
+  ]
+}

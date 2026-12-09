@@ -1,0 +1,14 @@
+{
+  "$schema": "https://playground.wordpress.net/blueprint-schema.json",
+  "meta": { "title": "عَبَق: قالب WordPress لمتجر عطور (تجريبي)", "author": "seyofi", "description": "Concept store theme for a fictional perfume shop. Runs in your browser; products are edited under العطور in the dashboard." },
+  "preferredVersions": { "php": "8.3", "wp": "latest" },
+  "landingPage": "/",
+  "login": true,
+  "steps": [
+    { "step": "installPlugin", "pluginData": { "resource": "git:directory", "url": "https://github.com/seyofi/seyofi-abaq-wordpress", "ref": "main", "path": "plugin/abaq-core" }, "options": { "activate": true, "targetFolderName": "abaq-core" } },
+    { "step": "installTheme", "themeData": { "resource": "git:directory", "url": "https://github.com/seyofi/seyofi-abaq-wordpress", "ref": "main", "path": "theme/abaq" }, "options": { "activate": true, "targetFolderName": "abaq" } },
+    { "step": "setSiteOptions", "options": { "blogname": "عَبَق", "blogdescription": "متجر عطور نسائية (موقع توضيحي)", "timezone_string": "Asia/Riyadh", "blog_public": "0" } },
+    { "step": "writeFile", "path": "/wordpress/abaq-seed.php", "data": { "resource": "url", "url": "https://raw.githubusercontent.com/seyofi/seyofi-abaq-wordpress/main/dev/seed.php" } },
+    { "step": "runPHP", "code": "<?php require '/wordpress/abaq-seed.php';" }
+  ]
+}
